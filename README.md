@@ -18,6 +18,7 @@ Convert keyword or URL lists into regular expressions for Google Search Console'
 - Filter groups of landing pages or keyword variants.
 - Choose contains, exact, prefix or suffix matching, with optional case sensitivity.
 - Automatically escape special characters and remove duplicates.
+- Copy eight ready-made RE2 query and page filters for questions, comparisons, pricing, word counts, years, URL parameters, and PDFs. These fixed patterns do not enter the literal preview. English intent terms are illustrative heuristics, not definitive classifications.
 - Preview sample matches and copy the generated RE2 expression.
 
 For non-branded analysis, use the generated brand expression with GSC's **Doesn't match regex** operator. The sample preview uses JavaScript rather than RE2, so verify matches in Search Console, particularly for Unicode case folding.
