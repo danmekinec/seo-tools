@@ -9,6 +9,23 @@ const LIMITS = Object.freeze({
 });
 
 const VALID_MODES = Object.freeze(["contains", "exact", "prefix", "suffix"]);
+
+// Fixed, copy-only RE2 filters. These are never passed to the literal preview compiler.
+const REGEX_PRESETS = Object.freeze([
+  Object.freeze({ id: "questions", label: "Question starters (English)", dimension: "Queries", pattern: String.raw`(?i)^(who|what|when|where|why|how|which|can|could|does|do|is|are|should)\b`, description: "Find queries beginning with common English question words; a heuristic, not all questions." }),
+  Object.freeze({ id: "comparison", label: "Comparison and alternatives (English)", dimension: "Queries", pattern: String.raw`(?i)\b(vs|versus|alternatives?|competitors?|comparison|compare)\b`, description: "Find common comparison terms, including vs. and alternatives; not a definitive intent classification." }),
+  Object.freeze({ id: "pricing", label: "Pricing and cost (English)", dimension: "Queries", pattern: String.raw`(?i)\b(prices?|pricing|costs?|quotes?)\b`, description: "Find common cost or quotation terms; review the matches for relevance." }),
+  Object.freeze({ id: "single-token", label: "One word", dimension: "Queries", pattern: String.raw`^\s*\S+\s*$`, description: "One whitespace-delimited token; hyphenated words count as one." }),
+  Object.freeze({ id: "four-plus", label: "Four or more words", dimension: "Queries", pattern: String.raw`^\s*\S+(?:\s+\S+){3,}\s*$`, description: "Four or more whitespace-delimited tokens; query length is not a measure of demand or intent." }),
+  Object.freeze({ id: "year", label: "Years (2000–2099)", dimension: "Queries", pattern: String.raw`\b20[0-9]{2}\b`, description: "Find standalone four-digit years from 2000 to 2099; some matches may be identifiers." }),
+  Object.freeze({ id: "parameters", label: "URLs with query strings", dimension: "Pages", pattern: String.raw`(?i)^https?://[^?#]+\?[^#]+`, description: "Find full HTTP(S) URLs with non-empty query strings. Does not detect a question mark in a fragment." }),
+  Object.freeze({ id: "pdf", label: "PDF URLs", dimension: "Pages", pattern: String.raw`(?i)^https?://[^?#]+\.pdf(?:[?#]|$)`, description: "Find full HTTP(S) URLs whose path ends in .pdf, with or without a query string or fragment." })
+]);
+
+function getPreset(id) {
+  return REGEX_PRESETS.find(preset => preset.id === id) || null;
+}
+
 const DISALLOWED_CHARS_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
 const UNPAIRED_SURROGATE_RE = /[\ud800-\udfff]/u;
 const INVISIBLE_WARNING_RE = /[\t\u00ad\u034f\u180e\u200b-\u200d\u2028\u2029\u2060-\u2064\ufeff]/gu;
@@ -114,5 +131,5 @@ function previewMatches(result, sampleInput, caseSensitive = false) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { LIMITS, buildPattern, previewMatches, getInvisibleWarning };
+  module.exports = { LIMITS, buildPattern, previewMatches, getInvisibleWarning, REGEX_PRESETS, getPreset };
 }

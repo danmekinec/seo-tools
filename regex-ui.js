@@ -71,6 +71,8 @@ $("copy").addEventListener("click", async () => {
   // An already-started OS clipboard write cannot be cancelled; guard both revision and attempt ID.
   const currentRevision = revision;
   const currentAttempt = ++copyAttempt;
+  const presetStatus = $("preset-status");
+  if (presetStatus) presetStatus.textContent = "";
   try {
     await navigator.clipboard.writeText(value);
     if (revision === currentRevision && copyAttempt === currentAttempt) {
@@ -83,3 +85,43 @@ $("copy").addEventListener("click", async () => {
   }
 });
 render();
+
+// The preset library is separate from the literal builder. Only a fixed ID can select output.
+function initPresets() {
+  const selector = $("preset-select"), output = $("preset-output"), copy = $("preset-copy");
+  const description = $("preset-description"), status = $("preset-status");
+  if (!selector || !output || !copy || !description || !status) return;
+  let presetRevision = 0;
+  for (const preset of REGEX_PRESETS) {
+    const option = document.createElement("option");
+    option.value = preset.id;
+    option.textContent = preset.dimension + " · " + preset.label;
+    selector.append(option);
+  }
+  function updatePreset() {
+    presetRevision++;
+    const preset = getPreset(selector.value);
+    output.value = preset ? preset.pattern : "";
+    copy.disabled = !preset;
+    description.textContent = preset ? preset.dimension + " · " + preset.description : "Choose a pattern to copy.";
+    status.textContent = "";
+  }
+  selector.addEventListener("change", updatePreset);
+  copy.addEventListener("click", async () => {
+    const preset = getPreset(selector.value);
+    if (!preset || copy.disabled) return;
+    const currentRevision = presetRevision;
+    const currentAttempt = ++copyAttempt;
+    $("status").textContent = "";
+    try {
+      await navigator.clipboard.writeText(preset.pattern);
+      if (presetRevision === currentRevision && copyAttempt === currentAttempt) status.textContent = "Copied.";
+    } catch {
+      if (presetRevision !== currentRevision || copyAttempt !== currentAttempt) return;
+      output.focus(); output.select();
+      status.textContent = "Use Ctrl+C or your device's copy command.";
+    }
+  });
+  updatePreset();
+}
+initPresets();

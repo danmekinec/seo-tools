@@ -6,7 +6,7 @@ const ui = readFileSync(join(__dirname, "../regex-ui.js"), "utf8");
 async function testUi(runScripts){
   let assertions=0;
   function eq(a,b){if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(JSON.stringify({actual:a,expected:b}));assertions++;}
-  const nodes=Object.fromEntries(["terms","mode","case","exclude","samples","output","copy","status","count","limit","summary","results","operator"].map(id=>[id,{
+  const nodes=Object.fromEntries(["terms","mode","case","exclude","samples","output","copy","status","count","limit","summary","results","operator","preset-select","preset-output","preset-copy","preset-description","preset-status"].map(id=>[id,{
     value:"",checked:false,disabled:false,textContent:"",children:[],handlers:{},focused:false,selected:false,
     get childElementCount(){return this.children.length;},
     replaceChildren(){this.children=[];this.textContent="";},
@@ -87,7 +87,43 @@ async function testUi(runScripts){
   deferreds2[0].res();await c3;
   eq(nodes.status.textContent.includes("Ctrl+C"),true);
 
+
   pending=null;
+  // Preset copy is allowlisted, separate from the literal generator, and concurrency-safe.
+  const selector=nodes["preset-select"], presetCopy=nodes["preset-copy"];
+  const presetOutput=nodes["preset-output"], presetStatus=nodes["preset-status"];
+  eq(selector.children.length,8);
+  eq(presetCopy.disabled,true);
+  selector.value="questions";selector.handlers.change();
+  eq(presetCopy.disabled,false);
+  eq(presetOutput.value.startsWith("(?i)^"),true);
+  eq(nodes["preset-description"].textContent.startsWith("Queries"),true);
+  const literalOutput=nodes.output.value;
+  await presetCopy.handlers.click();
+  eq(copied.at(-1),presetOutput.value);eq(presetStatus.textContent,"Copied.");
+  eq(nodes.output.value,literalOutput);
+  selector.value="__proto__";selector.handlers.change();
+  eq(presetCopy.disabled,true);eq(presetOutput.value,"");
+  const countBefore=copied.length;await presetCopy.handlers.click();eq(copied.length,countBefore);
+  selector.value="pdf";selector.handlers.change();
+  eq(nodes["preset-description"].textContent.startsWith("Pages"),true);
+  // DOM tampering cannot change the string copied from a valid ID.
+  presetOutput.value="untrusted";await presetCopy.handlers.click();eq(copied.at(-1).includes("untrusted"),false);
+  selector.value="questions";selector.handlers.change();
+  let resolvePreset;pending={promise:new Promise(r=>resolvePreset=r)};
+  const stale=presetCopy.handlers.click();selector.value="pricing";selector.handlers.change();resolvePreset();await stale;
+  eq(presetStatus.textContent,"");
+  const presetDeferreds=[];pending=()=>new Promise((res,rej)=>presetDeferreds.push({res,rej}));
+  const pc1=presetCopy.handlers.click(),pc2=presetCopy.handlers.click();
+  presetDeferreds[1].res();await pc2;presetDeferreds[0].rej(new Error("stale"));await pc1;
+  eq(presetStatus.textContent,"Copied.");eq(presetOutput.focused,false);
+  const cross=[];pending=()=>new Promise((res,rej)=>cross.push({res,rej}));
+  const oldPreset=presetCopy.handlers.click(),newLiteral=nodes.copy.handlers.click();
+  cross[1].res();await newLiteral;cross[0].res();await oldPreset;
+  eq(presetStatus.textContent,"");eq(nodes.status.textContent,"Copied.");
+  pending=null;fail=true;selector.handlers.change();
+  await presetCopy.handlers.click();eq(presetOutput.focused,true);eq(presetOutput.selected,true);
+  eq(presetStatus.textContent.includes("Ctrl+C"),true);
   return assertions;
 }
 testUi(context => runInNewContext(core + "\n" + ui, context)).then(n => console.log(n + " simulated UI assertions passed")).catch(error => { console.error(error); process.exitCode = 1; });
